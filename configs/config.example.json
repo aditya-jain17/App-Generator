@@ -1,0 +1,60 @@
+{
+  "app": {
+    "name": "My CRM",
+    "description": "A simple CRM app",
+    "locale": "en",
+    "auth": {
+      "enabled": true,
+      "type": "email",
+      "allowRegistration": true
+    }
+  },
+  "models": [
+    {
+      "name": "Contact",
+      "fields": [
+        { "name": "id", "type": "uuid", "primary": true },
+        { "name": "name", "type": "string", "required": true, "label": "Full Name" },
+        { "name": "email", "type": "email", "required": true, "unique": true },
+        { "name": "phone", "type": "string", "required": false },
+        { "name": "status", "type": "enum", "options": ["lead", "active", "inactive"], "default": "lead" },
+        { "name": "createdAt", "type": "timestamp", "auto": true }
+      ]
+    },
+    {
+      "name": "Note",
+      "fields": [
+        { "name": "id", "type": "uuid", "primary": true },
+        { "name": "content", "type": "text", "required": true },
+        { "name": "contactId", "type": "uuid", "relation": "Contact" },
+        { "name": "createdAt", "type": "timestamp", "auto": true }
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "route": "/",
+      "title": "Dashboard",
+      "layout": "dashboard",
+      "components": [
+        { "type": "StatCard", "props": { "label": "Total Contacts", "model": "Contact", "stat": "count" } },
+        { "type": "DataTable", "props": { "model": "Contact", "columns": ["name", "email", "status"], "pageSize": 10 } }
+      ]
+    },
+    {
+      "route": "/contacts/new",
+      "title": "Add Contact",
+      "layout": "form",
+      "components": [
+        { "type": "Form", "props": { "model": "Contact", "fields": ["name", "email", "phone", "status"], "submitLabel": "Save Contact" } }
+      ]
+    }
+  ],
+  "apis": [
+    { "endpoint": "/contacts", "method": "GET", "model": "Contact", "action": "list", "auth": true },
+    { "endpoint": "/contacts", "method": "POST", "model": "Contact", "action": "create", "auth": true },
+    { "endpoint": "/contacts/:id", "method": "GET", "model": "Contact", "action": "get", "auth": true },
+    { "endpoint": "/contacts/:id", "method": "PUT", "model": "Contact", "action": "update", "auth": true },
+    { "endpoint": "/contacts/:id", "method": "DELETE", "model": "Contact", "action": "delete", "auth": true }
+  ]
+}

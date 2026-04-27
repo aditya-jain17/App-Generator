@@ -1,0 +1,15 @@
+{
+  "name": "config-driven-app-generator",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @app/api",
+    "dev:api": "npm run dev -w @app/api",
+    "dev:web": "npm run dev -w @app/web",
+    "build": "npm run build -w @app/shared && npm run build -w @app/api && npm run build -w @app/web"
+  }
+}
