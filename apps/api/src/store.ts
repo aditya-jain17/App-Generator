@@ -1,38 +1,49 @@
-import type { AppConfig, FieldDef, ModelDef } from "@app/shared";
+import type { FieldDef } from "@app/shared";
 
-type RecordData = Record<string, unknown>;
+export type RecordData = Record<string, unknown>;
+
+export interface DataStore {
+  list(model: string): Promise<RecordData[]>;
+  get(model: string, id: string): Promise<RecordData | null>;
+  create(model: string, payload: RecordData, fields: FieldDef[]): Promise<RecordData>;
+  update(model: string, id: string, payload: RecordData, fields: FieldDef[]): Promise<RecordData | null>;
+  delete(model: string, id: string): Promise<boolean>;
+}
+
+function sanitize(payload: RecordData, fields: FieldDef[]): RecordData {
+  const allowed = new Set(fields.map((f) => f.name));
+  return Object.fromEntries(Object.entries(payload).filter(([key]) => allowed.has(key)));
+}
 
 interface ModelBucket {
   nextId: number;
   rows: Map<string, RecordData>;
 }
 
-export class InMemoryStore {
+export class InMemoryStore implements DataStore {
   private buckets = new Map<string, ModelBucket>();
 
-  constructor(models: ModelDef[]) {
+  constructor(models: { name: string }[]) {
     for (const model of models) {
       this.buckets.set(model.name, { nextId: 1, rows: new Map() });
     }
   }
 
-  list(model: string): RecordData[] {
-    const bucket = this.getBucket(model);
-    return Array.from(bucket.rows.values());
+  async list(model: string): Promise<RecordData[]> {
+    return Array.from(this.getBucket(model).rows.values());
   }
 
-  get(model: string, id: string): RecordData | null {
-    const bucket = this.getBucket(model);
-    return bucket.rows.get(id) ?? null;
+  async get(model: string, id: string): Promise<RecordData | null> {
+    return this.getBucket(model).rows.get(id) ?? null;
   }
 
-  create(model: string, payload: RecordData, fields: FieldDef[]): RecordData {
+  async create(model: string, payload: RecordData, fields: FieldDef[]): Promise<RecordData> {
     const bucket = this.getBucket(model);
     const id = payload.id ? String(payload.id) : String(bucket.nextId++);
 
     const row: RecordData = {
       id,
-      ...this.sanitize(payload, fields),
+      ...sanitize(payload, fields),
       createdAt: payload.createdAt ?? new Date().toISOString(),
     };
 
@@ -40,14 +51,14 @@ export class InMemoryStore {
     return row;
   }
 
-  update(model: string, id: string, payload: RecordData, fields: FieldDef[]): RecordData | null {
+  async update(model: string, id: string, payload: RecordData, fields: FieldDef[]): Promise<RecordData | null> {
     const bucket = this.getBucket(model);
     const existing = bucket.rows.get(id);
     if (!existing) return null;
 
     const next = {
       ...existing,
-      ...this.sanitize(payload, fields),
+      ...sanitize(payload, fields),
       id,
       updatedAt: new Date().toISOString(),
     };
@@ -56,13 +67,8 @@ export class InMemoryStore {
     return next;
   }
 
-  delete(model: string, id: string): boolean {
+  async delete(model: string, id: string): Promise<boolean> {
     return this.getBucket(model).rows.delete(id);
-  }
-
-  private sanitize(payload: RecordData, fields: FieldDef[]): RecordData {
-    const allowed = new Set(fields.map((f) => f.name));
-    return Object.fromEntries(Object.entries(payload).filter(([key]) => allowed.has(key)));
   }
 
   private getBucket(model: string): ModelBucket {
@@ -73,3 +79,5 @@ export class InMemoryStore {
     return bucket;
   }
 }
+
+export { sanitize };

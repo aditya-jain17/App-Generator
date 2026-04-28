@@ -56,12 +56,19 @@ export interface AuthConfig {
   jwtExpiresIn: string;
 }
 
+export interface I18nConfig {
+  defaultLocale: string;
+  supportedLocales: string[];
+  messages: Record<string, Record<string, string>>;
+}
+
 export interface AppConfig {
   app: {
     name: string;
     description: string;
     locale: string;
     auth: AuthConfig;
+    i18n?: I18nConfig;
   };
   models: ModelDef[];
   pages: PageDef[];
@@ -359,6 +366,35 @@ function parseAuth(raw: unknown, errors: ConfigError[]): AuthConfig {
   };
 }
 
+function parseI18n(raw: unknown, fallbackLocale: string): I18nConfig | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+
+  const i18n = raw as Record<string, unknown>;
+  const defaultLocale = typeof i18n.defaultLocale === "string" ? i18n.defaultLocale : fallbackLocale;
+  const supportedLocales = Array.isArray(i18n.supportedLocales)
+    ? i18n.supportedLocales.filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+    : [defaultLocale];
+
+  const rawMessages = (i18n.messages && typeof i18n.messages === "object" && !Array.isArray(i18n.messages))
+    ? i18n.messages as Record<string, unknown>
+    : {};
+
+  const messages: Record<string, Record<string, string>> = {};
+  for (const [locale, value] of Object.entries(rawMessages)) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+    const record = value as Record<string, unknown>;
+    messages[locale] = Object.fromEntries(
+      Object.entries(record).filter(([, text]) => typeof text === "string"),
+    ) as Record<string, string>;
+  }
+
+  return {
+    defaultLocale,
+    supportedLocales: supportedLocales.length > 0 ? supportedLocales : [defaultLocale],
+    messages,
+  };
+}
+
 // ─── Main parser ──────────────────────────────────────────────────────────────
 
 export function parseConfig(raw: unknown): ParseResult {
@@ -386,6 +422,7 @@ export function parseConfig(raw: unknown): ParseResult {
       description: typeof appMeta.description === "string" ? appMeta.description : "",
       locale: typeof appMeta.locale === "string" ? appMeta.locale : "en",
       auth: parseAuth(appMeta.auth, allErrors),
+      i18n: parseI18n(appMeta.i18n, typeof appMeta.locale === "string" ? appMeta.locale : "en"),
     },
     models,
     pages,

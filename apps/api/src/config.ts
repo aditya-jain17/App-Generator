@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import { parseConfig, type AppConfig } from "@app/shared";
+import { parseConfig, parseConfigFromString, type AppConfig } from "@app/shared";
 
-export function loadConfig(): AppConfig {
+export function resolveConfigPath(): string {
   const explicitPath = process.env.CONFIG_PATH
     ? path.resolve(process.cwd(), process.env.CONFIG_PATH)
     : null;
@@ -18,6 +18,23 @@ export function loadConfig(): AppConfig {
   if (!configPath) {
     throw new Error("Could not locate config file. Set CONFIG_PATH env var or create configs/config.example.json");
   }
+  return configPath;
+}
+
+export function readRawConfig(): string {
+  return fs.readFileSync(resolveConfigPath(), "utf8");
+}
+
+export function validateConfigString(raw: string) {
+  return parseConfigFromString(raw);
+}
+
+export function writeRawConfig(raw: string): void {
+  fs.writeFileSync(resolveConfigPath(), raw, "utf8");
+}
+
+export function loadConfig(): AppConfig {
+  const configPath = resolveConfigPath();
 
   const raw = fs.readFileSync(configPath, "utf8");
   const parsed = parseConfig(JSON.parse(raw));
